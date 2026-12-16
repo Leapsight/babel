@@ -275,7 +275,7 @@ new(Data, Spec, Ctxt) ->
     RMap :: riakc_map:crdt_map() | list(), Spec :: type_spec()) -> t().
 
 from_riak_map(RMap, Spec) ->
-    from_riak_map(RMap, Spec, #{missing_specs => error}).
+    from_riak_map(RMap, Spec, #{missing_spec => error}).
 
 
 %% -----------------------------------------------------------------------------
@@ -287,7 +287,8 @@ from_riak_map(RMap, Spec) ->
 %% that does not have a mapping in the type specificiation `Spec'. It accepts
 %% the values `error` or `ignore`. In the case of `error` a
 %% `{missing_spec, Key}' exception will be raised; in the case or `ignore' it
-%% will simply be ignored. The default is `error'.
+%% will simply be ignored, in this map and in the maps nested in it. The
+%% default is `error'.
 %% @end
 %% -----------------------------------------------------------------------------
 -spec from_riak_map(
@@ -1502,7 +1503,7 @@ when is_map(Spec) ->
     Convert = fun({Key, Datatype} = RKey, RValue, Acc) ->
         case maps:find(Key, Spec) of
             {ok, {X, SpecOrType}} when X == Datatype ->
-                Value = from_datatype(RKey, RValue, ICtxt, SpecOrType),
+                Value = from_datatype(RKey, RValue, ICtxt, SpecOrType, Opts),
                 maps:put(Key, Value, Acc);
             {ok, {X, _SpecOrType}} ->
                 error({datatype_mismatch, X, Datatype});
@@ -1542,6 +1543,15 @@ to_key(Key) when is_binary(Key) ->
 
 to_key(Term) ->
     error({badkey, Term}).
+
+
+%% @private
+%% A nested map is read with its parent's options (missing_spec).
+from_datatype({_, map}, Value, _Ctxt, Spec, Opts) ->
+    from_riak_map(Value, Spec, Opts);
+
+from_datatype(RKey, Value, Ctxt, SpecOrType, _Opts) ->
+    from_datatype(RKey, Value, Ctxt, SpecOrType).
 
 
 %% @private

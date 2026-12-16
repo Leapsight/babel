@@ -66,6 +66,8 @@
 }.
 
 -type get_opts()        ::  #{
+    %% A field the type spec does not name: error (default) or ignore
+    missing_spec => error | ignore,
     %% The following are the same as exec_opts()
     telemetry => #{
         event_name => telemetry:event_name(),
@@ -263,6 +265,13 @@ module(_) ->
 %% riak_pool connection pool if it was enabled through Babel's configuration
 %% options.
 %%
+%% The option `missing_spec' says what to do with a field of a stored map
+%% that `Spec' does not name, at any depth: `error' (the default) raises
+%% `{missing_spec, Key}'; `ignore' leaves the field out of the returned
+%% {@link babel_map}. Use `ignore' to read objects written by another version
+%% of the application, whose type spec has fields this one lacks. A field
+%% that `Spec' names with another datatype still raises an error.
+%%
 %% This function emmits the following telemetry events:
 %% <ul>
 %% <li>`[babel, get, start]'</li>
@@ -299,7 +308,7 @@ get({BT, B} = TypedBucket, Key, Spec, Opts0) ->
         case riakc_pb_socket:fetch_type(Pid, TypedBucket, Key, RiakOpts) of
             {ok, Object} ->
                 Type = riak_type(Object),
-                {ok, to_babel_datatype(Type, Object, Spec)};
+                {ok, to_babel_datatype(Type, Object, Spec, Opts)};
             {error, {notfound, _}} ->
                 {error, not_found};
             {error, _} = Error ->
@@ -1235,6 +1244,14 @@ datatype_to_op(set, Datatype, Spec) ->
 
 datatype_to_op(counter, Datatype, Spec) ->
     babel_counter:to_riak_op(Datatype, Spec).
+
+
+%% @private
+to_babel_datatype(map, RiakDatatype, Spec, Opts) ->
+    babel_map:from_riak_map(RiakDatatype, Spec, maps:with([missing_spec], Opts));
+
+to_babel_datatype(Type, Datatype, Spec, _Opts) ->
+    to_babel_datatype(Type, Datatype, Spec).
 
 
 %% @private

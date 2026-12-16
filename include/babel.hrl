@@ -95,6 +95,13 @@
 }).
 
 -define(GET_OPTS_SPEC, (?EXECUTE_OPTS_SPEC)#{
+    %% A field of the fetched map that Spec does not name: error raises
+    %% {missing_spec, Key}; ignore leaves it out (babel_map:from_riak_map/3).
+    missing_spec => #{
+        required => false,
+        allow_undefined => false,
+        datatype => {in, [error, ignore]}
+    },
     cache => #{
         required => false,
         allow_undefined => false,
